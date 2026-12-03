@@ -17,6 +17,7 @@ public final class Features {
     public static final String[] TABS = {"Performance", "Graphics", "Presets", "Gameplay", "Utility", "HUD"};
     static final long START = System.currentTimeMillis();
     static final Path CFG = FabricLoader.getInstance().getConfigDir().resolve("slclient2.properties");
+
     static Minecraft mc() { return Minecraft.getInstance(); }
     static Feature add(Feature f) { ALL.add(f); BY.put(f.name, f); return f; }
 
@@ -115,12 +116,12 @@ public final class Features {
         });
 
         tick("Dynamic Render Distance", "Utility", () -> {
-        tick("Dynamic Render Distance", "Utility", () -> {
             if (FrameStats.total % 60 != 0 || mc().level == null) return;
             int f = FrameStats.fps;
             if (f > 0 && f < 110 && drd > 3) { drd--; Opt.quick("renderDistance", "" + drd); }
             else if (f > 190 && drd < 12) { drd++; Opt.quick("renderDistance", "" + drd); }
         });
+        tick("Unfocused FPS Saver", "Utility", () -> {
             boolean active = mc().isWindowActive();
             if (!active && !unf) { unf = true; unfSaved = Opt.read("framerateLimit"); Opt.write("framerateLimit", 15); }
             else if (active && unf) { unf = false; Opt.write("framerateLimit", unfSaved); }
@@ -179,12 +180,9 @@ public final class Features {
         hud("Keystrokes", () -> null);
     }
 
-    static final Set<String> DEFAULTS = Set.of("Watermark", "FPS", "Keystrokes", "Dynamic Render Distance", "RAM Cleaner",
-        hud("Keystrokes", () -> null);
-    }
-
     static final Set<String> DEFAULTS = Set.of("Dynamic Render Distance", "Entity Shadows Off", "Clouds Off",
         "Particles Minimal", "Zoom (hold C)", "Graphics Fast", "Mipmaps 0", "Biome Blend Off", "Entity Distance 50%");
+
     public static void load() {
         Properties p = new Properties();
         boolean first = !Files.exists(CFG);
@@ -201,4 +199,4 @@ public final class Features {
         try (OutputStream out = Files.newOutputStream(CFG)) { p.store(out, "SL Clint - A optimization mod made by SOLO"); } catch (IOException e) { SLClient.warn("" + e); }
     }
     public static void tickAll() { for (Feature f : ALL) if (f.on && f.onTick != null) try { f.onTick.run(); } catch (Throwable t) { SLClient.warn(f.name + " " + t); } }
-            }
+}
