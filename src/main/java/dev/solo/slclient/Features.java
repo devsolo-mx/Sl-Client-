@@ -16,7 +16,7 @@ public final class Features {
     public static final Map<String, Feature> BY = new HashMap<>();
     public static final String[] TABS = {"Performance", "Graphics", "Presets", "Gameplay", "Utility", "HUD"};
     static final long START = System.currentTimeMillis();
-    static final Path CFG = FabricLoader.getInstance().getConfigDir().resolve("slclient2.properties");
+    static final Path CFG = FabricLoader.getInstance().getConfigDir().resolve("slclient3.properties");
 
     static Minecraft mc() { return Minecraft.getInstance(); }
     static Feature add(Feature f) { ALL.add(f); BY.put(f.name, f); return f; }
@@ -85,7 +85,9 @@ public final class Features {
             new String[]{"View Bobbing Off", "bobView", "false"},
             new String[]{"FOV Effects Off", "fovEffectScale", "0.0"},
             new String[]{"Distortion Effects Off", "screenEffectScale", "0.0"},
-            new String[]{"Damage Tilt Off", "damageTiltStrength", "0.0"});
+            new String[]{"Damage Tilt Off", "damageTiltStrength", "0.0"},
+            new String[]{"Max Brightness (Safe)", "gamma", "1.0"});
+        add(new Feature("Custom Home Screen", "Graphics", null));
         Feature fb = new Feature("Fullbright", "Graphics", null);
         fb.onEnable = () -> { try { Object oi = Opt.inst("gamma"); fb.saved(Opt.get(oi)); Opt.force(oi, 100.0); } catch (Throwable t) { SLClient.warn("fullbright " + t); } };
         fb.onDisable = () -> { try { Object oi = Opt.inst("gamma"); Opt.force(oi, fb.saved()); } catch (Throwable t) { SLClient.warn("fullbright " + t); } };
@@ -103,7 +105,9 @@ public final class Features {
         opts("Gameplay", null,
             new String[]{"Toggle Sprint", "toggleSprint", "true"}, new String[]{"Toggle Sneak", "toggleCrouch", "true"},
             new String[]{"Auto Jump Off", "autoJump", "false"}, new String[]{"Attack Indicator Off", "attackIndicator", "OFF"},
-            new String[]{"Raw Mouse Input", "rawMouseInput", "true"}, new String[]{"Show Subtitles", "showSubtitles", "true"});
+            new String[]{"Raw Mouse Input", "rawMouseInput", "true"}, new String[]{"Show Subtitles", "showSubtitles", "true"},
+            new String[]{"Hide Chat", "chatVisibility", "HIDDEN"}, new String[]{"Reduced Debug Info", "reducedDebugInfo", "true"},
+            new String[]{"Fullscreen", "fullscreen", "true"});
         tick("Zoom (hold C)", "Gameplay", () -> {
             Minecraft mc = mc();
             boolean held = Refl.screen() == null && GLFW.glfwGetKey(mc.getWindow().handle(), GLFW.GLFW_KEY_C) == GLFW.GLFW_PRESS;
@@ -180,8 +184,9 @@ public final class Features {
         hud("Keystrokes", () -> null);
     }
 
-    static final Set<String> DEFAULTS = Set.of("Dynamic Render Distance", "Entity Shadows Off", "Clouds Off",
-        "Particles Minimal", "Zoom (hold C)", "Graphics Fast", "Mipmaps 0", "Biome Blend Off", "Entity Distance 50%");
+    static final Set<String> DEFAULTS = Set.of("FPS Cap Unlimited", "VSync Off", "Render Distance 8", "Simulation Distance 6",
+        "Entity Distance 50%", "Particles Minimal", "Clouds Off", "Entity Shadows Off", "Graphics Fast", "Mipmaps 0",
+        "Biome Blend Off", "Zoom (hold C)", "Custom Home Screen");
 
     public static void load() {
         Properties p = new Properties();
