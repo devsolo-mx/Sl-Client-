@@ -17,6 +17,7 @@ public class SLClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Features.init();
+        HudExtra.init();
         LOG.info("SL Clint loaded with {} features", Features.ALL.size());
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
             Identifier.fromNamespaceAndPath("slclient", "hud"), Hud::render);
