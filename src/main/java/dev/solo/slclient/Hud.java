@@ -31,7 +31,7 @@ final class Hud {
             if (d && !down[b]) clicks[b].addLast(System.currentTimeMillis());
             down[b] = d;
         }
-        if (mc.options.hideGui || mc.screen instanceof SLScreen) return;
+        if (Refl.hideGui() || Refl.screen() instanceof SLScreen) return;
 
         int x = 6, y = 6;
         Feature wm = Features.BY.get("Watermark");
