@@ -1,12 +1,52 @@
 package dev.solo.slclient;
 
+import java.io.*;
+import java.nio.file.*;
 import java.util.*;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.lwjgl.glfw.GLFW;
 
 final class Hud {
+    static final class W {
+        final String name; final String[] feats; final float dfx, dfy; float fx, fy;
+        W(String name, float x, float y, String... feats) { this.name = name; this.feats = feats; this.dfx = x; this.dfy = y; this.fx = x; this.fy = y; }
+    }
+    static final W[] WS = {
+        new W("Watermark", 0.01f, 0.02f, "Watermark"),
+        new W("FPS & Telemetry", 0.01f, 0.12f, "FPS", "FPS 1% Low", "Frame Time", "FPS Min/Max", "Total Frames", "Ping", "Memory", "Allocated RAM", "CPU Cores", "Java Version"),
+        new W("CPS Counter", 0.01f, 0.50f, "CPS"),
+        new W("Information HUD", 0.01f, 0.58f, "Coordinates", "Nether Coords", "Chunk Pos", "Speed", "Health", "Hunger", "Saturation", "Air", "XP Level", "Held Item Count"),
+        new W("Direction Compass", 0.42f, 0.02f, "Direction", "Yaw/Pitch"),
+        new W("Session Timer", 0.80f, 0.02f, "Session Time", "Clock", "Date", "Day Counter", "World Time"),
+        new W("Armor Status", 0.80f, 0.40f, "Armor Durability"),
+        new W("Keystrokes", 0.01f, 0.80f, "Keystrokes")
+    };
+    static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("slclient_hud.properties");
+    static { load(); }
+
+    static void load() {
+        Properties p = new Properties();
+        if (!Files.exists(FILE)) return;
+        try (InputStream in = Files.newInputStream(FILE)) { p.load(in); } catch (IOException e) { return; }
+        for (W w : WS) {
+            try {
+                w.fx = Float.parseFloat(p.getProperty(w.name + ".x", "" + w.dfx));
+                w.fy = Float.parseFloat(p.getProperty(w.name + ".y", "" + w.dfy));
+            } catch (Throwable t) { }
+        }
+    }
+    static void save() {
+        Properties p = new Properties();
+        for (W w : WS) { p.setProperty(w.name + ".x", "" + w.fx); p.setProperty(w.name + ".y", "" + w.fy); }
+        try (OutputStream out = Files.newOutputStream(FILE)) { p.store(out, "SL Client HUD positions"); } catch (IOException e) { }
+    }
+    static void reset() { for (W w : WS) { w.fx = w.dfx; w.fy = w.dfy; } save(); }
+    static int chipW(Font f, W w) { return f.width("+ " + w.name) + 12; }
+
     @SuppressWarnings("unchecked")
     static final ArrayDeque<Long>[] clicks = new ArrayDeque[]{new ArrayDeque<Long>(), new ArrayDeque<Long>()};
     static final boolean[] down = new boolean[2];
@@ -22,6 +62,23 @@ final class Hud {
         g.fill(x, y, x + w, y + h, 0x55000000);
     }
 
+    static List<String> lines(W w) {
+        List<String> l = new ArrayList<>();
+        for (String n : w.feats) {
+            Feature f = Features.BY.get(n);
+            if (f == null || !f.on || f.hud == null) continue;
+            String s; try { s = f.hud.get(); } catch (Throwable t) { s = null; }
+            if (s == null) continue;
+            for (String x : s.split("\n")) l.add(x);
+        }
+        return l;
+    }
+    static int[] pos(W w, int ww, int hh, int gw, int gh) {
+        int x = Math.max(0, Math.min((int) (w.fx * gw), gw - ww));
+        int y = Math.max(0, Math.min((int) (w.fy * gh), gh - hh));
+        return new int[]{x, y};
+    }
+
     static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
         FrameStats.frame();
         Minecraft mc = Minecraft.getInstance();
@@ -31,44 +88,49 @@ final class Hud {
             if (d && !down[b]) clicks[b].addLast(System.currentTimeMillis());
             down[b] = d;
         }
-        if (Refl.hideGui() || Refl.screen() instanceof SLScreen) return;
+        Object scr = Refl.screen();
+        if (Refl.hideGui() || scr instanceof SLScreen || scr instanceof HudEditScreen) return;
+        int gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
+        for (W w : WS) drawWidget(g, mc, w, gw, gh);
+    }
 
-        int x = 6, y = 6;
-        Feature wm = Features.BY.get("Watermark");
-        if (wm != null && wm.on) {
-            int w = mc.font.width("SL Clint") + 22;
-            panel(g, x, y, w, 16);
-            Logo.draw(g, x + 2, y + 2, 12);
-            g.text(mc.font, "SL Clint", x + 18, y + 4, 0xFFFF3030, false);
-            y += 24;
+    static void drawWidget(GuiGraphicsExtractor g, Minecraft mc, W w, int gw, int gh) {
+        if (w.name.equals("Watermark")) {
+            Feature f = Features.BY.get("Watermark");
+            if (f == null || !f.on) return;
+            int ww = 24 + mc.font.width("SL CLIENT");
+            int[] p = pos(w, ww, 16, gw, gh);
+            panel(g, p[0], p[1], ww, 16);
+            Logo.draw(g, p[0] + 2, p[1] + 2, 12);
+            g.text(mc.font, "SL", p[0] + 18, p[1] + 4, 0xFFFF3040, false);
+            g.text(mc.font, "CLIENT", p[0] + 18 + mc.font.width("SL "), p[1] + 4, 0xFFFFFFFF, false);
+            return;
         }
-        List<String> lines = new ArrayList<>();
-        for (Feature f : Features.ALL) {
-            if (!f.on || f.hud == null) continue;
-            String s; try { s = f.hud.get(); } catch (Throwable t) { s = null; }
-            if (s == null) continue;
-            for (String l : s.split("\n")) lines.add(l);
+        if (w.name.equals("Keystrokes")) {
+            Feature f = Features.BY.get("Keystrokes");
+            if (f == null || !f.on) return;
+            int[] p = pos(w, 64, 56, gw, gh);
+            key(g, mc, "W", p[0] + 22, p[1], 20, mc.options.keyUp.isDown());
+            key(g, mc, "A", p[0], p[1] + 22, 20, mc.options.keyLeft.isDown());
+            key(g, mc, "S", p[0] + 22, p[1] + 22, 20, mc.options.keyDown.isDown());
+            key(g, mc, "D", p[0] + 44, p[1] + 22, 20, mc.options.keyRight.isDown());
+            key(g, mc, "SPACE", p[0], p[1] + 44, 64, mc.options.keyJump.isDown());
+            return;
         }
-        if (!lines.isEmpty()) {
-            int w = 0; for (String l : lines) w = Math.max(w, mc.font.width(l));
-            panel(g, x, y, w + 8, lines.size() * 10 + 4);
-            int ty = y + 3;
-            for (String l : lines) { g.text(mc.font, l, x + 4, ty, 0xFFFFFFFF, false); ty += 10; }
-        }
-        Feature ks = Features.BY.get("Keystrokes");
-        if (ks != null && ks.on) {
-            int bx = 6, by = mc.getWindow().getGuiScaledHeight() - 60;
-            key(g, mc, "W", bx + 22, by, 20, mc.options.keyUp.isDown());
-            key(g, mc, "A", bx, by + 22, 20, mc.options.keyLeft.isDown());
-            key(g, mc, "S", bx + 22, by + 22, 20, mc.options.keyDown.isDown());
-            key(g, mc, "D", bx + 44, by + 22, 20, mc.options.keyRight.isDown());
-            key(g, mc, "SPACE", bx, by + 44, 64, mc.options.keyJump.isDown());
-        }
+        List<String> lines = lines(w);
+        if (lines.isEmpty()) return;
+        int tw = 0; for (String l : lines) tw = Math.max(tw, mc.font.width(l));
+        int ww = tw + 8, hh = lines.size() * 10 + 4;
+        int[] p = pos(w, ww, hh, gw, gh);
+        panel(g, p[0], p[1], ww, hh);
+        int ty = p[1] + 3;
+        for (String l : lines) { g.text(mc.font, l, p[0] + 4, ty, 0xFFFFFFFF, false); ty += 10; }
     }
 
     static void key(GuiGraphicsExtractor g, Minecraft mc, String t, int x, int y, int w, boolean pressed) {
-        for (int i = 2; i >= 1; i--) g.fill(x - i, y - i, x + w + i, y + 20 + i, 0x18000000);
-        g.fill(x, y, x + w, y + (t.equals("SPACE") ? 12 : 20), pressed ? 0xAAFF2020 : 0x55000000);
-        g.text(mc.font, t, x + (w - mc.font.width(t)) / 2, y + (t.equals("SPACE") ? 2 : 6), 0xFFFFFFFF, false);
+        boolean sp = t.equals("SPACE");
+        for (int i = 2; i >= 1; i--) g.fill(x - i, y - i, x + w + i, y + (sp ? 12 : 20) + i, 0x18000000);
+        g.fill(x, y, x + w, y + (sp ? 12 : 20), pressed ? 0xAAFF2020 : 0x55000000);
+        g.text(mc.font, t, x + (w - mc.font.width(t)) / 2, y + (sp ? 2 : 6), 0xFFFFFFFF, false);
     }
 }
