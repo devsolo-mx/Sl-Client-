@@ -1,17 +1,36 @@
 package dev.solo.slclient;
 
 import java.lang.reflect.*;
+import java.util.*;
 import net.minecraft.client.Minecraft;
 
 final class Refl {
-    static Object any(Object o, String... names) {
-        for (String n : names) {
-            try { return o.getClass().getMethod(n).invoke(o); } catch (Throwable ignored) { }
-            Class<?> c = o.getClass();
+    private static final Object NONE = new Object();
+    private static final Map<Class<?>, Map<String, Object>> CACHE = new HashMap<>();
+
+    private static Object find(Class<?> k, String n) {
+        Map<String, Object> m = CACHE.computeIfAbsent(k, x -> new HashMap<>());
+        Object a = m.get(n);
+        if (a != null) return a;
+        a = NONE;
+        try { a = k.getMethod(n); } catch (Throwable ignored) {
+            Class<?> c = k;
             while (c != null) {
-                try { Field f = c.getDeclaredField(n); f.setAccessible(true); return f.get(o); }
+                try { Field f = c.getDeclaredField(n); f.setAccessible(true); a = f; break; }
                 catch (Throwable e) { c = c.getSuperclass(); }
             }
+        }
+        m.put(n, a);
+        return a;
+    }
+
+    static Object any(Object o, String... names) {
+        if (o == null) return null;
+        Class<?> k = o.getClass();
+        for (String n : names) {
+            Object a = find(k, n);
+            if (a == NONE) continue;
+            try { return a instanceof Method me ? me.invoke(o) : ((Field) a).get(o); } catch (Throwable t) { }
         }
         return null;
     }
