@@ -106,7 +106,7 @@ public final class Features {
             new String[]{"Raw Mouse Input", "rawMouseInput", "true"}, new String[]{"Show Subtitles", "showSubtitles", "true"});
         tick("Zoom (hold C)", "Gameplay", () -> {
             Minecraft mc = mc();
-            boolean held = mc.screen == null && GLFW.glfwGetKey(mc.getWindow().handle(), GLFW.GLFW_KEY_C) == GLFW.GLFW_PRESS;
+            boolean held = Refl.screen() == null && GLFW.glfwGetKey(mc.getWindow().handle(), GLFW.GLFW_KEY_C) == GLFW.GLFW_PRESS;
             if (held && !zooming) { zooming = true; zoomSaved = Opt.read("fov"); Opt.write("fov", 30); }
             else if (!held && zooming) { zooming = false; Opt.write("fov", zoomSaved); }
         }).onDisable = () -> { if (zooming) { zooming = false; Opt.write("fov", zoomSaved); } };
@@ -175,8 +175,8 @@ public final class Features {
         hud("Clock", () -> LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
         hud("Date", () -> LocalDate.now().toString());
         hud("Session Time", () -> { long s = (System.currentTimeMillis() - START) / 1000; return String.format("Session %02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60); });
-        hud("Day Counter", () -> mc().level == null ? null : "Day " + (mc().level.getDayTime() / 24000L));
-        hud("World Time", () -> mc().level == null ? null : "Time " + (mc().level.getDayTime() % 24000L));
+        hud("Day Counter", () -> mc().level == null ? null : "Day " + (Refl.dayTime() / 24000L));
+        hud("World Time", () -> mc().level == null ? null : "Time " + (Refl.dayTime() % 24000L));
         hud("Keystrokes", () -> null);
     }
 
