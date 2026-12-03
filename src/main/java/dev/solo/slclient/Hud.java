@@ -13,16 +13,18 @@ import org.lwjgl.glfw.GLFW;
 final class Hud {
     static final class W {
         final String name; final String[] feats; final float dfx, dfy; float fx, fy;
+        List<String> cache = new ArrayList<>(); long next; int tw;
         W(String name, float x, float y, String... feats) { this.name = name; this.feats = feats; this.dfx = x; this.dfy = y; this.fx = x; this.fy = y; }
     }
     static final W[] WS = {
         new W("Watermark", 0.01f, 0.02f, "Watermark"),
-        new W("FPS & Telemetry", 0.01f, 0.12f, "FPS", "FPS 1% Low", "Frame Time", "FPS Min/Max", "Total Frames", "Ping", "Memory", "Allocated RAM", "CPU Cores", "Java Version"),
+        new W("FPS & Telemetry", 0.01f, 0.12f, "FPS", "FPS 1% Low", "Frame Time", "FPS Min/Max", "Average FPS", "Total Frames", "Ping", "Memory", "Allocated RAM", "CPU Cores", "Java Version", "GUI Size"),
         new W("CPS Counter", 0.01f, 0.50f, "CPS"),
-        new W("Information HUD", 0.01f, 0.58f, "Coordinates", "Nether Coords", "Chunk Pos", "Speed", "Health", "Hunger", "Saturation", "Air", "XP Level", "Held Item Count"),
+        new W("Information HUD", 0.01f, 0.58f, "Coordinates", "Block XYZ", "Nether Coords", "Chunk Pos", "Speed", "Speed km/h", "Vertical Speed", "Fall Distance", "Health", "Hunger", "Saturation", "Air", "XP Level", "Sprint State", "Sneak State"),
         new W("Direction Compass", 0.42f, 0.02f, "Direction", "Yaw/Pitch"),
-        new W("Session Timer", 0.80f, 0.02f, "Session Time", "Clock", "Date", "Day Counter", "World Time"),
+        new W("Session Timer", 0.80f, 0.02f, "Session Time", "Clock", "Time 12h", "Date", "Day Counter", "World Time", "Day or Night"),
         new W("Armor Status", 0.80f, 0.40f, "Armor Durability"),
+        new W("Item Info", 0.62f, 0.80f, "Held Item Count", "Held Item Name", "Held Durability", "Hotbar Slot"),
         new W("Keystrokes", 0.01f, 0.80f, "Keystrokes")
     };
     static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("slclient_hud.properties");
@@ -50,6 +52,7 @@ final class Hud {
     @SuppressWarnings("unchecked")
     static final ArrayDeque<Long>[] clicks = new ArrayDeque[]{new ArrayDeque<Long>(), new ArrayDeque<Long>()};
     static final boolean[] down = new boolean[2];
+    static int wmW = -1;
 
     static int cps(int b) {
         long now = System.currentTimeMillis();
@@ -58,7 +61,8 @@ final class Hud {
     }
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        for (int i = 4; i >= 1; i--) g.fill(x - i, y - i, x + w + i, y + h + i, 0x16000000);
+        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0x22000000);
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0x33000000);
         g.fill(x, y, x + w, y + h, 0x55000000);
     }
 
@@ -83,10 +87,13 @@ final class Hud {
         FrameStats.frame();
         Minecraft mc = Minecraft.getInstance();
         long h = mc.getWindow().handle();
-        for (int b = 0; b < 2; b++) {
-            boolean d = GLFW.glfwGetMouseButton(h, b) == GLFW.GLFW_PRESS;
-            if (d && !down[b]) clicks[b].addLast(System.currentTimeMillis());
-            down[b] = d;
+        Feature cpsF = Features.BY.get("CPS");
+        if (cpsF != null && cpsF.on) {
+            for (int b = 0; b < 2; b++) {
+                boolean d = GLFW.glfwGetMouseButton(h, b) == GLFW.GLFW_PRESS;
+                if (d && !down[b]) clicks[b].addLast(System.currentTimeMillis());
+                down[b] = d;
+            }
         }
         Object scr = Refl.screen();
         if (Refl.hideGui() || scr instanceof SLScreen || scr instanceof HudEditScreen) return;
@@ -98,9 +105,9 @@ final class Hud {
         if (w.name.equals("Watermark")) {
             Feature f = Features.BY.get("Watermark");
             if (f == null || !f.on) return;
-            int ww = 24 + mc.font.width("SL CLIENT");
-            int[] p = pos(w, ww, 16, gw, gh);
-            panel(g, p[0], p[1], ww, 16);
+            if (wmW < 0) wmW = 24 + mc.font.width("SL CLIENT");
+            int[] p = pos(w, wmW, 16, gw, gh);
+            panel(g, p[0], p[1], wmW, 16);
             Logo.draw(g, p[0] + 2, p[1] + 2, 12);
             g.text(mc.font, "SL", p[0] + 18, p[1] + 4, 0xFFFF3040, false);
             g.text(mc.font, "CLIENT", p[0] + 18 + mc.font.width("SL "), p[1] + 4, 0xFFFFFFFF, false);
@@ -117,19 +124,25 @@ final class Hud {
             key(g, mc, "SPACE", p[0], p[1] + 44, 64, mc.options.keyJump.isDown());
             return;
         }
-        List<String> lines = lines(w);
-        if (lines.isEmpty()) return;
-        int tw = 0; for (String l : lines) tw = Math.max(tw, mc.font.width(l));
-        int ww = tw + 8, hh = lines.size() * 10 + 4;
+        long now = System.currentTimeMillis();
+        if (now >= w.next) {
+            w.next = now + 100;
+            w.cache = lines(w);
+            int m = 0;
+            for (String l : w.cache) m = Math.max(m, mc.font.width(l));
+            w.tw = m;
+        }
+        if (w.cache.isEmpty()) return;
+        int ww = w.tw + 8, hh = w.cache.size() * 10 + 4;
         int[] p = pos(w, ww, hh, gw, gh);
         panel(g, p[0], p[1], ww, hh);
         int ty = p[1] + 3;
-        for (String l : lines) { g.text(mc.font, l, p[0] + 4, ty, 0xFFFFFFFF, false); ty += 10; }
+        for (String l : w.cache) { g.text(mc.font, l, p[0] + 4, ty, 0xFFFFFFFF, false); ty += 10; }
     }
 
     static void key(GuiGraphicsExtractor g, Minecraft mc, String t, int x, int y, int w, boolean pressed) {
         boolean sp = t.equals("SPACE");
-        for (int i = 2; i >= 1; i--) g.fill(x - i, y - i, x + w + i, y + (sp ? 12 : 20) + i, 0x18000000);
+        g.fill(x - 1, y - 1, x + w + 1, y + (sp ? 12 : 20) + 1, 0x22000000);
         g.fill(x, y, x + w, y + (sp ? 12 : 20), pressed ? 0xAAFF2020 : 0x55000000);
         g.text(mc.font, t, x + (w - mc.font.width(t)) / 2, y + (sp ? 2 : 6), 0xFFFFFFFF, false);
     }
