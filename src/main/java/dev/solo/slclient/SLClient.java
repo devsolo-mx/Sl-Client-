@@ -23,9 +23,8 @@ public class SLClient implements ClientModInitializer {
             Identifier.fromNamespaceAndPath("slclient", "hud"), Hud::render);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (!applied && mc.options != null) { applied = true; Features.load(); }
-            boolean down = GLFW.glfwGetKey(mc.getWindow().handle(), GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
-            if (down && !wasDown && mc.screen == null) mc.setScreenAndShow(new SLScreen());
-            wasDown = down;
+            boolean down = GLFW.glfwGetKey(mc.getWindow().handle(), GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS
+            if (down && !wasDown && Refl.screen() == null) mc.setScreenAndShow(new SLScreen());
             Features.tickAll();
         });
     }
