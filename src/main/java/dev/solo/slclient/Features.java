@@ -180,6 +180,9 @@ public final class Features {
     }
 
     static final Set<String> DEFAULTS = Set.of("Watermark", "FPS", "Keystrokes", "Dynamic Render Distance", "RAM Cleaner",
+        hud("Keystrokes", () -> null);
+    }
+
     static final Set<String> DEFAULTS = Set.of("Dynamic Render Distance", "Entity Shadows Off", "Clouds Off",
         "Particles Minimal", "Zoom (hold C)", "Graphics Fast", "Mipmaps 0", "Biome Blend Off", "Entity Distance 50%");
     public static void load() {
